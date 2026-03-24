@@ -1,0 +1,941 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>润文 · 语病修改工具</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&amp;family=ZCOOL+XiaoWei&amp;display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg-primary: #FAF6F0;
+    --bg-secondary: #F2EBE0;
+    --bg-card: #FFFFFF;
+    --text-primary: #2C2421;
+    --text-secondary: #6B5E57;
+    --text-muted: #A3948B;
+    --accent: #C0392B;
+    --accent-light: #E8D5D2;
+    --accent-hover: #A93226;
+    --border: #E5DDD4;
+    --border-focus: #C0392B;
+    --shadow: rgba(44, 36, 33, 0.08);
+    --shadow-strong: rgba(44, 36, 33, 0.15);
+    --ink-wash: rgba(44, 36, 33, 0.03);
+    --success: #27AE60;
+    --success-bg: #E8F5E9;
+    --error-text: #C0392B;
+    --error-bg: #FDEDEC;
+    --diff-add-bg: #E8F8E8;
+    --diff-add-text: #1B7A3D;
+    --diff-del-bg: #FDE8E8;
+    --diff-del-text: #A93226;
+    --gradient-start: #FAF6F0;
+    --gradient-end: #F2EBE0;
+  }
+
+  html.dark {
+    --bg-primary: #1A1614;
+    --bg-secondary: #231F1C;
+    --bg-card: #2C2622;
+    --text-primary: #E8E0D8;
+    --text-secondary: #B0A69E;
+    --text-muted: #786E66;
+    --accent: #E74C3C;
+    --accent-light: #3D2220;
+    --accent-hover: #F06050;
+    --border: #3D3530;
+    --border-focus: #E74C3C;
+    --shadow: rgba(0, 0, 0, 0.3);
+    --shadow-strong: rgba(0, 0, 0, 0.5);
+    --ink-wash: rgba(255, 255, 255, 0.02);
+    --success: #2ECC71;
+    --success-bg: #1A2E1A;
+    --error-text: #E74C3C;
+    --error-bg: #2E1A1A;
+    --diff-add-bg: #1A2E1A;
+    --diff-add-text: #5BDB82;
+    --diff-del-bg: #2E1A1A;
+    --diff-del-text: #F06050;
+    --gradient-start: #1A1614;
+    --gradient-end: #231F1C;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'Noto Serif SC', serif;
+    background: linear-gradient(160deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ink wash background pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, var(--ink-wash) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, var(--ink-wash) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, var(--ink-wash) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 24px 16px 100px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+    animation: fadeInDown 0.8s ease-out;
+  }
+
+  .header-title {
+    font-family: 'ZCOOL XiaoWei', 'Noto Serif SC', serif;
+    font-size: 2.4rem;
+    color: var(--text-primary);
+    letter-spacing: 0.15em;
+    margin-bottom: 6px;
+    position: relative;
+    display: inline-block;
+  }
+
+  .header-title::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .header-subtitle {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    letter-spacing: 0.3em;
+    margin-top: 14px;
+  }
+
+  /* Seal stamp decoration */
+  .seal {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.7rem;
+    line-height: 28px;
+    text-align: center;
+    border-radius: 3px;
+    margin-left: 8px;
+    vertical-align: middle;
+    transform: rotate(-5deg);
+    font-family: 'ZCOOL XiaoWei', serif;
+    box-shadow: 1px 1px 3px var(--shadow);
+  }
+
+  /* Input Section */
+  .input-section {
+    background: var(--bg-card);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 16px var(--shadow);
+    border: 1px solid var(--border);
+    animation: fadeInUp 0.6s ease-out 0.2s both;
+  }
+
+  .section-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label i {
+    color: var(--accent);
+    font-size: 0.8rem;
+  }
+
+  .textarea-wrapper {
+    position: relative;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    padding: 16px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 16px;
+    line-height: 1.9;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    resize: vertical;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    outline: none;
+  }
+
+  textarea:focus {
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+
+  textarea::placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .char-count {
+    text-align: right;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+
+  /* Action buttons */
+  .actions {
+    display: flex;
+    gap: 12px;
+    animation: fadeInUp 0.6s ease-out 0.35s both;
+  }
+
+  .btn-primary {
+    flex: 1;
+    padding: 14px 24px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 4px 12px rgba(192, 57, 43, 0.25);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(192, 57, 43, 0.35);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    padding: 14px 20px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-secondary:hover {
+    background: var(--bg-secondary);
+    border-color: var(--text-muted);
+  }
+
+  /* Loading animation */
+  .loading-container {
+    display: none;
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--bg-card);
+    border-radius: 16px;
+    margin-top: 20px;
+    box-shadow: 0 2px 16px var(--shadow);
+    border: 1px solid var(--border);
+  }
+
+  .loading-container.visible {
+    display: block;
+    animation: fadeInUp 0.5s ease-out;
+  }
+
+  .ink-drop {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 20px;
+    position: relative;
+  }
+
+  .ink-drop::before,
+  .ink-drop::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .ink-drop::before {
+    width: 16px;
+    height: 16px;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    animation: inkPulse 1.5s ease-in-out infinite;
+  }
+
+  .ink-drop::after {
+    width: 40px;
+    height: 40px;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: transparent;
+    border: 2px solid var(--accent);
+    animation: inkRipple 1.5s ease-out infinite;
+  }
+
+  .loading-text {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* Result Section */
+  .result-section {
+    display: none;
+    margin-top: 20px;
+    animation: fadeInUp 0.6s ease-out;
+  }
+
+  .result-section.visible {
+    display: block;
+  }
+
+  .result-card {
+    background: var(--bg-card);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 16px var(--shadow);
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .result-card-header {
+    padding: 16px 24px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .result-card-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.1em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .result-card-title i {
+    color: var(--accent);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .badge-success {
+    background: var(--success-bg);
+    color: var(--success);
+  }
+
+  .badge-error {
+    background: var(--error-bg);
+    color: var(--error-text);
+  }
+
+  .result-content {
+    padding: 24px;
+    line-height: 1.9;
+    font-size: 1rem;
+    color: var(--text-primary);
+  }
+
+  .result-content p {
+    margin-bottom: 12px;
+  }
+
+  .result-content p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Markdown rendering */
+  .result-content h3, .result-content h4 {
+    margin: 18px 0 10px;
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+
+  .result-content ul, .result-content ol {
+    padding-left: 20px;
+    margin-bottom: 12px;
+  }
+
+  .result-content li {
+    margin-bottom: 8px;
+  }
+
+  .result-content strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .result-content code {
+    background: var(--bg-secondary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: 'Noto Serif SC', serif;
+  }
+
+  .result-content del {
+    color: var(--diff-del-text);
+    background: var(--diff-del-bg);
+    padding: 1px 4px;
+    border-radius: 3px;
+    text-decoration: line-through;
+  }
+
+  .result-content ins, .result-content em {
+    font-style: normal;
+  }
+
+  .result-content blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 8px 16px;
+    margin: 12px 0;
+    background: var(--ink-wash);
+    border-radius: 0 8px 8px 0;
+  }
+
+  .corrected-text {
+    padding: 20px;
+    background: var(--bg-primary);
+    border-radius: 10px;
+    line-height: 2;
+    font-size: 1.05rem;
+    border: 1px dashed var(--border);
+    margin: 0 24px 24px;
+  }
+
+  /* Copy button */
+  .btn-copy {
+    padding: 6px 14px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-family: 'Noto Serif SC', serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .btn-copy:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .btn-copy.copied {
+    color: var(--success);
+    border-color: var(--success);
+  }
+
+  /* Error state */
+  .error-message {
+    display: none;
+    padding: 16px 24px;
+    background: var(--error-bg);
+    color: var(--error-text);
+    border-radius: 12px;
+    margin-top: 20px;
+    font-size: 0.9rem;
+    border: 1px solid var(--diff-del-bg);
+    animation: fadeInUp 0.4s ease-out;
+  }
+
+  .error-message.visible {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* Example prompts */
+  .examples {
+    margin-top: 20px;
+    animation: fadeInUp 0.6s ease-out 0.5s both;
+  }
+
+  .examples-title {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .example-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .example-chip {
+    padding: 8px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Noto Serif SC', serif;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-light);
+  }
+
+  /* Streaming indicator */
+  .streaming-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: var(--accent);
+    margin-left: 2px;
+    animation: blink 0.8s step-end infinite;
+    vertical-align: text-bottom;
+  }
+
+  /* Animations */
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes inkPulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    50% { transform: translate(-50%, -50%) scale(1.3); opacity: 0.7; }
+  }
+
+  @keyframes inkRipple {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .container {
+      padding: 16px 12px 80px;
+    }
+    .header-title {
+      font-size: 1.8rem;
+    }
+    .input-section {
+      padding: 16px;
+    }
+    textarea {
+      min-height: 140px;
+    }
+    .actions {
+      flex-direction: column;
+    }
+    .result-content {
+      padding: 16px;
+    }
+    .corrected-text {
+      margin: 0 16px 16px;
+    }
+    .example-chip {
+      font-size: 0.78rem;
+      padding: 6px 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <h1 class="header-title">
+      润 文 <span class="seal">修</span>
+    </h1>
+    <p class="header-subtitle">智 能 语 病 修 改 工 具</p>
+  </div>
+
+  <!-- Input -->
+  <div class="input-section">
+    <div class="section-label">
+      <i class="fas fa-feather-pointed"></i>
+      <span>输入待修改的文本</span>
+    </div>
+    <div class="textarea-wrapper">
+      <textarea id="inputText" placeholder="请在此粘贴或输入需要修改语病的中文文本……" maxlength="5000"></textarea>
+    </div>
+    <div class="char-count">
+      <span id="charCount">0</span> / 5000 字
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="actions">
+    <button class="btn-primary" id="btnCheck" onclick="checkGrammar()">
+      <i class="fas fa-wand-magic-sparkles"></i>
+      开始修改
+    </button>
+    <button class="btn-secondary" onclick="clearAll()">
+      <i class="fas fa-eraser"></i>
+      清空
+    </button>
+  </div>
+
+  <!-- Examples -->
+  <div class="examples" id="examplesSection">
+    <div class="examples-title">· 示 例 ·</div>
+    <div class="example-chips">
+      <div class="example-chip" onclick="useExample(0)">通过这次活动，使我深受教育</div>
+      <div class="example-chip" onclick="useExample(1)">他的学习成绩不但在班里名列前茅，而且在全校也很突出</div>
+      <div class="example-chip" onclick="useExample(2)">减轻学生过重的课业负担是当务之急的大事</div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-container" id="loadingContainer">
+    <div class="ink-drop"></div>
+    <div class="loading-text">正在审阅文本，逐字斟酌中……</div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-message" id="errorMessage">
+    <i class="fas fa-circle-exclamation"></i>
+    <span id="errorText"></span>
+  </div>
+
+  <!-- Results -->
+  <div class="result-section" id="resultSection">
+    <!-- Corrected Text -->
+    <div class="result-card">
+      <div class="result-card-header">
+        <div class="result-card-title">
+          <i class="fas fa-check-double"></i>
+          修改后的文本
+        </div>
+        <button class="btn-copy" id="btnCopy" onclick="copyResult()">
+          <i class="fas fa-copy"></i>
+          复制
+        </button>
+      </div>
+      <div class="corrected-text" id="correctedText"></div>
+    </div>
+
+    <!-- Detailed Analysis -->
+    <div class="result-card">
+      <div class="result-card-header">
+        <div class="result-card-title">
+          <i class="fas fa-magnifying-glass-chart"></i>
+          详细分析
+        </div>
+        <span class="badge badge-error" id="issueCount" style="display:none">
+          <i class="fas fa-pen-nib"></i>
+          <span id="issueCountText"></span>
+        </span>
+      </div>
+      <div class="result-content" id="analysisContent">
+        <span class="streaming-cursor" id="streamCursor" style="display:none"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Dark mode detection
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    document.documentElement.classList.add('dark');
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+    if (event.matches) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
+  // Configure marked
+  marked.setOptions({
+    breaks: true,
+    gfm: true
+  });
+
+  const examples = [
+    '通过这次活动，使我深受教育。',
+    '他的学习成绩不但在班里名列前茅，而且在全校也很突出。',
+    '减轻学生过重的课业负担是当务之急的大事。'
+  ];
+
+  const textarea = document.getElementById('inputText');
+  const charCount = document.getElementById('charCount');
+
+  textarea.addEventListener('input', () => {
+    charCount.textContent = textarea.value.length;
+  });
+
+  function useExample(idx) {
+    textarea.value = examples[idx];
+    charCount.textContent = textarea.value.length;
+    textarea.focus();
+  }
+
+  function clearAll() {
+    textarea.value = '';
+    charCount.textContent = '0';
+    document.getElementById('loadingContainer').classList.remove('visible');
+    document.getElementById('resultSection').classList.remove('visible');
+    document.getElementById('errorMessage').classList.remove('visible');
+    document.getElementById('examplesSection').style.display = '';
+    textarea.focus();
+  }
+
+  let isProcessing = false;
+  let correctedTextContent = '';
+
+  // Register handler for streaming response
+  window.Poe.registerHandler('grammar-handler', (result) => {
+    const msg = result.responses[0];
+
+    if (msg.status === 'error') {
+      document.getElementById('loadingContainer').classList.remove('visible');
+      showError(msg.statusText || '分析过程中出现错误，请重试。');
+      isProcessing = false;
+      document.getElementById('btnCheck').disabled = false;
+      return;
+    }
+
+    // Hide loading, show results
+    document.getElementById('loadingContainer').classList.remove('visible');
+    document.getElementById('resultSection').classList.add('visible');
+
+    const content = msg.content;
+
+    // Parse corrected text from the response
+    const correctedMatch = content.match(/【修改后】\s*\n?([\s\S]*?)(?=\n\s*【|$)/);
+    if (correctedMatch) {
+      correctedTextContent = correctedMatch[1].trim();
+      document.getElementById('correctedText').textContent = correctedTextContent;
+    }
+
+    // Parse analysis content
+    const analysisMatch = content.match(/【分析】\s*\n?([\s\S]*?)$/);
+    const analysisEl = document.getElementById('analysisContent');
+    const cursor = document.getElementById('streamCursor');
+
+    if (analysisMatch) {
+      analysisEl.innerHTML = marked.parse(analysisMatch[1].trim());
+      if (msg.status === 'incomplete') {
+        analysisEl.appendChild(cursor);
+        cursor.style.display = 'inline-block';
+      }
+    } else if (content.length > 0) {
+      // If markers haven't appeared yet, show raw content
+      analysisEl.innerHTML = marked.parse(content);
+      if (msg.status === 'incomplete') {
+        analysisEl.appendChild(cursor);
+        cursor.style.display = 'inline-block';
+      }
+    }
+
+    if (msg.status === 'complete') {
+      cursor.style.display = 'none';
+      isProcessing = false;
+      document.getElementById('btnCheck').disabled = false;
+
+      // Count issues
+      const issueMatches = content.match(/\d+\.\s/g);
+      if (issueMatches) {
+        const countEl = document.getElementById('issueCount');
+        const countTextEl = document.getElementById('issueCountText');
+        countTextEl.textContent = '发现 ' + issueMatches.length + ' 处问题';
+        countEl.style.display = '';
+      }
+
+      // If no corrected text was extracted, try to parse differently
+      if (!correctedTextContent) {
+        document.getElementById('correctedText').textContent = '（请参阅下方详细分析）';
+        correctedTextContent = '';
+      }
+    }
+  });
+
+  async function checkGrammar() {
+    const text = textarea.value.trim();
+    if (!text) {
+      showError('请先输入需要修改的文本。');
+      return;
+    }
+    if (isProcessing) return;
+
+    isProcessing = true;
+    correctedTextContent = '';
+
+    // Reset UI
+    document.getElementById('errorMessage').classList.remove('visible');
+    document.getElementById('resultSection').classList.remove('visible');
+    document.getElementById('loadingContainer').classList.add('visible');
+    document.getElementById('examplesSection').style.display = 'none';
+    document.getElementById('btnCheck').disabled = true;
+    document.getElementById('issueCount').style.display = 'none';
+    document.getElementById('analysisContent').innerHTML = '';
+    document.getElementById('correctedText').textContent = '';
+    document.getElementById('streamCursor').style.display = 'none';
+
+    const prompt = `你是一位资深的中文语言专家和编辑。请仔细分析以下中文文本中的语病（包括但不限于：语序不当、搭配不当、成分残缺或多余、结构混乱、表意不明、不合逻辑、用词不当、标点错误等），并进行修改。
+
+请严格按照以下格式输出：
+
+【修改后】
+（输出修改后的完整文本，只输出纯文本，不要加任何标记）
+
+【分析】
+逐条列出发现的每个语病问题，每条包含：
+1. **问题类型**（如语序不当、搭配不当等）
+2. **原文**：引用有问题的原文片段
+3. **修改**：给出修改后的片段
+4. **解释**：简明扼要地解释为什么这样修改
+
+如果文本没有语病，请在【修改后】中原样输出文本，并在【分析】中说明文本表述无误。
+
+需要分析的文本：
+「${text}」`;
+
+    try {
+      await window.Poe.sendUserMessage('@Claude-Sonnet-4.5 ' + prompt, {
+        handler: 'grammar-handler',
+        stream: true,
+        openChat: false,
+        parameters: {}
+      });
+    } catch (err) {
+      document.getElementById('loadingContainer').classList.remove('visible');
+      isProcessing = false;
+      document.getElementById('btnCheck').disabled = false;
+      if (err.errorType === 'USER_REJECTED_CONFIRMATION') {
+        showError('操作已取消。');
+      } else {
+        showError('发送消息失败：' + (err.message || '未知错误'));
+      }
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMessage');
+    document.getElementById('errorText').textContent = msg;
+    el.classList.add('visible');
+    setTimeout(() => {
+      el.classList.remove('visible');
+    }, 5000);
+  }
+
+  async function copyResult() {
+    if (!correctedTextContent) return;
+    const btn = document.getElementById('btnCopy');
+    try {
+      await navigator.clipboard.writeText(correctedTextContent);
+      btn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fas fa-copy"></i> 复制';
+        btn.classList.remove('copied');
+      }, 2000);
+    } catch (e) {
+      // Fallback: do nothing
+    }
+  }
+
+  // Handle Enter key (Ctrl+Enter or Cmd+Enter to submit)
+  textarea.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      checkGrammar();
+    }
+  });
+</script>
+
+
+
+
+</body></html>
